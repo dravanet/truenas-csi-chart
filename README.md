@@ -21,3 +21,38 @@ Then install to a dedicated namespace:
 $ kubectl create ns truenas-csi
 $ helm install truenas-csi --namespace=truenas-csi -f local.yaml .
 ```
+
+## Install from GHCR
+
+Released charts are published as OCI artifacts under `ghcr.io/dravanet/truenas-csi-chart/truenas-csi`:
+
+```shell
+$ kubectl create ns truenas-csi
+$ helm install truenas-csi \
+    oci://ghcr.io/dravanet/truenas-csi-chart/truenas-csi \
+    --version 0.4.0 --namespace=truenas-csi -f local.yaml
+```
+
+The `latest` OCI tag always points at the most recently released chart, but Helm requires an explicit
+`--version` (SemVer) when installing.
+
+If the GHCR package is private, authenticate first with a token that has `read:packages`:
+
+```shell
+$ echo "$GITHUB_TOKEN" | helm registry login ghcr.io -u <user> --password-stdin
+```
+
+## Releasing
+
+1. Bump `version` in `Chart.yaml` following [Semantic Versioning](https://semver.org/).
+2. Merge the change to `master`.
+
+The release workflow then:
+
+- lints the chart,
+- pushes the chart to `ghcr.io/dravanet/truenas-csi-chart/truenas-csi`,
+- creates the matching lightweight git tag `vX.Y.Z` if it does not exist yet,
+- moves the `latest` OCI tag to the released version.
+
+Pushing to `master` without bumping `version` does not publish a new chart; it only refreshes `latest`,
+which already points at that version.

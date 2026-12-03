@@ -21,3 +21,6 @@
 .idea/
 *.tmproj
 .vscode/
+# CI and build artifacts
+.github/
+dist/

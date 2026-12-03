@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write # create and push the git tag
+  packages: write # push the chart to GHCR
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  CHART: truenas-csi
+  REPO: ghcr.io/${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.3.1
+
+      - name: Determine version and release state
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version:[[:space:]]*//p' Chart.yaml | tr -d '"' | head -n1)"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Chart.yaml version '$version' must be plain X.Y.Z (OCI tags cannot contain '+')"
+            exit 1
+          fi
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Lint
+        run: helm lint . --strict -f local.yaml.sample
+
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            helm registry login "$REGISTRY" --username "${{ github.actor }}" --password-stdin
+
+      - name: Package chart
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          helm package . --destination "$RUNNER_TEMP/dist"
+
+      - name: Publish versioned chart and create tag
+        if: steps.version.outputs.released == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          helm push "$RUNNER_TEMP/dist/${CHART}-${VERSION}.tgz" "oci://${REPO}"
+          git tag "$TAG"
+          git push origin "$TAG"
+
+      - uses: imjasonh/setup-crane@v0.7
+
+      - name: Move latest tag
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | \
+            crane auth login "$REGISTRY" --username "${{ github.actor }}" --password-stdin
+          crane tag "${REPO}/${CHART}:${VERSION}" latest
