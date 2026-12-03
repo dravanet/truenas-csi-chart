@@ -26,5 +26,5 @@ controller:
       allowedhosts: [] # single hosts to grant access for
       allowednetworks: [192.168.0.0/24] # networks to grant access for
 
-# default fstype for volumes, ext2/3/4, or xfs
+# default fstype for volumes, ext3, ext4, or xfs
 #fstype: ext4

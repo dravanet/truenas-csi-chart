@@ -1,0 +1,420 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "NAS and configuration rules follow truenas-csi pkg/config/config.go and pkg/controller/router.go at commit c62bf39, which includes unreleased csi-address support. Update this file together with images.driver.image.",
+  "title": "truenas-csi chart values",
+  "description": "Values for the truenas-csi chart. controller is required and is passed through to the driver.",
+  "type": "object",
+  "required": [
+    "controller"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "controller": {
+      "description": "truenas-csi controller configuration: NAS name to NAS settings, written verbatim to the driver's controller.yml. NAS names must be lowercase DNS labels: letters, digits and hyphens, at most 63 characters, not starting or ending with a hyphen.",
+      "type": "object",
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$": {
+          "$ref": "#/definitions/nas"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fstype": {
+      "description": "Default filesystem for new volumes. The node plugin supports only these; any other value silently becomes ext4.",
+      "type": "string",
+      "enum": [
+        "ext3",
+        "ext4",
+        "xfs"
+      ],
+      "default": "ext4"
+    },
+    "images": {
+      "description": "Container images and per-component settings.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "description": "truenas-csi driver image, used by the controller and node pods. resources apply to both containers.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "$ref": "#/definitions/image"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            }
+          }
+        },
+        "provisioner": {
+          "description": "external-provisioner sidecar. Its nodeSelector and tolerations apply to the controller pod.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "$ref": "#/definitions/image"
+            },
+            "workers": {
+              "$ref": "#/definitions/workers"
+            },
+            "timeout": {
+              "$ref": "#/definitions/timeout"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "nodeSelector": {
+              "$ref": "#/definitions/nodeSelector"
+            },
+            "tolerations": {
+              "$ref": "#/definitions/tolerations"
+            }
+          }
+        },
+        "attacher": {
+          "description": "external-attacher sidecar.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "$ref": "#/definitions/image"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            }
+          }
+        },
+        "resizer": {
+          "description": "external-resizer sidecar.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "$ref": "#/definitions/image"
+            },
+            "workers": {
+              "$ref": "#/definitions/workers"
+            },
+            "timeout": {
+              "$ref": "#/definitions/timeout"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            }
+          }
+        },
+        "node-driver-registrar": {
+          "description": "node-driver-registrar sidecar. Its nodeSelector and tolerations apply to the node DaemonSet.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "image": {
+              "$ref": "#/definitions/image"
+            },
+            "resources": {
+              "$ref": "#/definitions/resources"
+            },
+            "nodeSelector": {
+              "$ref": "#/definitions/nodeSelector"
+            },
+            "tolerations": {
+              "$ref": "#/definitions/tolerations"
+            }
+          }
+        }
+      }
+    },
+    "podAnnotations": {
+      "description": "Annotations added to the controller and node pods.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "nameOverride": {
+      "description": "Replaces the chart name in resource names.",
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"
+    },
+    "fullnameOverride": {
+      "description": "Replaces the full resource name prefix.",
+      "type": "string",
+      "pattern": "^([a-z0-9]([-a-z0-9]*[a-z0-9])?)?$"
+    },
+    "global": {
+      "description": "Reserved by Helm.",
+      "type": "object"
+    }
+  },
+  "definitions": {
+    "nas": {
+      "description": "A TrueNAS instance. Set apiurl (TrueNAS API) or csi-address (CSI proxy). With apiurl, authenticate using apikey or username and password.",
+      "type": "object",
+      "required": [
+        "configurations"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "apiurl",
+            "apikey"
+          ]
+        },
+        {
+          "required": [
+            "apiurl",
+            "username",
+            "password"
+          ]
+        },
+        {
+          "required": [
+            "csi-address"
+          ]
+        }
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "apikey": {
+          "description": "TrueNAS API key, sent as a bearer token. Used with apiurl; if omitted, username and password are used for basic authentication.",
+          "type": "string",
+          "minLength": 1
+        },
+        "apiurl": {
+          "description": "TrueNAS API base URL, for example http://nas.lan/api/v2.0. Ignored when csi-address is set.",
+          "type": "string",
+          "pattern": "^https?://"
+        },
+        "csi-address": {
+          "description": "Proxy all controller requests for this NAS to a CSI gRPC endpoint instead of the TrueNAS API. Accepted forms: host:port, dns:///host:port, tcp://host:port, unix:///path. Requires a driver release with CSI proxy support.",
+          "type": "string",
+          "minLength": 1
+        },
+        "username": {
+          "description": "TrueNAS user name for basic authentication when apikey is not set. Used with apiurl.",
+          "type": "string"
+        },
+        "password": {
+          "description": "TrueNAS password for basic authentication when apikey is not set. Used with apiurl.",
+          "type": "string"
+        },
+        "nfs": {
+          "$ref": "#/definitions/nfs"
+        },
+        "iscsi": {
+          "$ref": "#/definitions/iscsi"
+        },
+        "configurations": {
+          "$ref": "#/definitions/configurations"
+        }
+      }
+    },
+    "configurations": {
+      "description": "Named configurations, at least one. Each entry generates a StorageClass. Names follow the same rules as NAS names.",
+      "type": "object",
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$": {
+          "$ref": "#/definitions/configuration"
+        }
+      },
+      "additionalProperties": false
+    },
+    "configuration": {
+      "description": "Where and how volumes are created on a NAS. Missing nfs or iscsi blocks are inherited from the NAS.",
+      "type": "object",
+      "required": [
+        "dataset",
+        "deletePolicy"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "description": "Root dataset that holds the volumes, for example tank/csi. Must be unique within the NAS. For iSCSI volumes, keep it to 25 characters or fewer.",
+          "type": "string",
+          "minLength": 1
+        },
+        "deletePolicy": {
+          "description": "What happens to a volume when it is deleted. delete removes its storage; retain keeps it and marks it with a timestamp.",
+          "type": "string",
+          "enum": [
+            "delete",
+            "retain"
+          ]
+        },
+        "sparse": {
+          "description": "Create sparse volumes without a refreservation. Quotas are enforced either way.",
+          "type": "boolean",
+          "default": false
+        },
+        "nfs": {
+          "$ref": "#/definitions/nfs"
+        },
+        "iscsi": {
+          "$ref": "#/definitions/iscsi"
+        }
+      }
+    },
+    "nfs": {
+      "description": "NFS settings for multi-node (RWX) filesystem volumes.",
+      "type": "object",
+      "required": [
+        "server"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "server": {
+          "description": "Address clients mount NFS exports from, as a host name or IP address.",
+          "type": "string",
+          "minLength": 1
+        },
+        "allowedhosts": {
+          "description": "Single hosts allowed to mount the exports.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowednetworks": {
+          "description": "Networks allowed to mount the exports, in CIDR notation.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "iscsi": {
+      "description": "iSCSI settings for single-node (RWO) block volumes.",
+      "type": "object",
+      "required": [
+        "portal",
+        "portalid"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "portal": {
+          "description": "Portal address clients connect to, as host:port.",
+          "type": "string",
+          "minLength": 1
+        },
+        "portalid": {
+          "description": "ID of the portal in TrueNAS.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "volblocksize": {
+          "description": "Block size for new zvols, for example 32K. Leave unset to let TrueNAS decide.",
+          "type": [
+            "string",
+            "integer"
+          ],
+          "enum": [
+            "512",
+            512,
+            "1K",
+            "2K",
+            "4K",
+            "8K",
+            "16K",
+            "32K",
+            "64K",
+            "128K"
+          ]
+        },
+        "disableReportBlockSize": {
+          "description": "Disable physical block size reporting on the iSCSI extent.",
+          "type": "boolean"
+        }
+      }
+    },
+    "image": {
+      "description": "Container image reference.",
+      "type": "string",
+      "minLength": 1
+    },
+    "workers": {
+      "description": "Number of worker threads the sidecar runs.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "timeout": {
+      "description": "Operation timeout as a Go duration, for example 1m or 30s.",
+      "type": "string",
+      "pattern": "^(0|([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))+)$"
+    },
+    "resources": {
+      "description": "CPU and memory requests and limits, as in Kubernetes.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requests": {
+          "$ref": "#/definitions/quantities"
+        },
+        "limits": {
+          "$ref": "#/definitions/quantities"
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "quantities": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number"
+        ]
+      }
+    },
+    "nodeSelector": {
+      "description": "Node selector, as in Kubernetes.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "tolerations": {
+      "description": "Tolerations, as in Kubernetes.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "",
+              "Exists",
+              "Equal"
+            ]
+          },
+          "value": {
+            "type": "string"
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "",
+              "NoSchedule",
+              "PreferNoSchedule",
+              "NoExecute"
+            ]
+          },
+          "tolerationSeconds": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

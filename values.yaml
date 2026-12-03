@@ -1,7 +1,7 @@
 # These are defaults for truenas-csi.
 # For customization, place/override variables in local.yaml
 
-# default fstype for volumes, ext2/3/4, or xfs
+# default fstype for volumes, ext3, ext4, or xfs
 fstype: ext4
 
 # images/components configuration
