@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$comment": "NAS and configuration rules follow truenas-csi pkg/config/config.go and pkg/controller/router.go at commit c62bf39, which includes unreleased csi-address support. Update this file together with images.driver.image.",
+  "$comment": "NAS and configuration rules follow truenas-csi pkg/config/config.go and pkg/controller/router.go at commit 0df7c11, which includes csiurl support. Update this file together with images.driver.image.",
   "title": "truenas-csi chart values",
   "description": "Values for the truenas-csi chart. controller is required and is passed through to the driver.",
   "type": "object",
@@ -150,54 +150,52 @@
   },
   "definitions": {
     "nas": {
-      "description": "A TrueNAS instance. Set apiurl (TrueNAS API) or csi-address (CSI proxy). With apiurl, authenticate using apikey or username and password.",
+      "description": "A TrueNAS instance. Set apiurl (TrueNAS API) or csiurl (CSI proxy). apikey is required for every NAS; csiurl wins when both are set.",
       "type": "object",
       "required": [
+        "apikey",
         "configurations"
       ],
       "anyOf": [
         {
           "required": [
-            "apiurl",
-            "apikey"
+            "apiurl"
           ]
         },
         {
           "required": [
-            "apiurl",
-            "username",
-            "password"
-          ]
-        },
-        {
-          "required": [
-            "csi-address"
+            "csiurl"
           ]
         }
       ],
       "additionalProperties": false,
       "properties": {
         "apikey": {
-          "description": "TrueNAS API key, sent as a bearer token. Used with apiurl; if omitted, username and password are used for basic authentication.",
+          "description": "TrueNAS API key, sent as a bearer token. Required for every NAS and also sent to csiurl backends.",
           "type": "string",
           "minLength": 1
         },
         "apiurl": {
-          "description": "TrueNAS API base URL, for example http://nas.lan/api/v2.0. Ignored when csi-address is set.",
+          "description": "TrueNAS API base URL, for example http://nas.lan/api/v2.0. Ignored when csiurl is set.",
           "type": "string",
           "pattern": "^https?://"
         },
-        "csi-address": {
-          "description": "Proxy all controller requests for this NAS to a CSI gRPC endpoint instead of the TrueNAS API. Accepted forms: host:port, dns:///host:port, tcp://host:port, unix:///path. Requires a driver release with CSI proxy support.",
+        "csiurl": {
+          "description": "Forward all controller requests for this NAS to another instance of this driver over CSI, normally the embedded TrueNAS CSI controller in middlewared. Takes precedence over apiurl. Accepted forms: host:port, dns:///host:port, tcp://host:port, grpc://host:port, http://host:port, unix:///path; TLS forms: grpcs://, https://, tls://. The remote must return this driver's volume context.",
           "type": "string",
           "minLength": 1
         },
+        "insecureSkipVerify": {
+          "description": "Disable TLS certificate verification for HTTPS apiurl and TLS csiurl connections. Defaults to false.",
+          "type": "boolean",
+          "default": false
+        },
         "username": {
-          "description": "TrueNAS user name for basic authentication when apikey is not set. Used with apiurl.",
+          "description": "Accepted by the legacy apiurl client but does not replace apikey.",
           "type": "string"
         },
         "password": {
-          "description": "TrueNAS password for basic authentication when apikey is not set. Used with apiurl.",
+          "description": "Accepted by the legacy apiurl client but does not replace apikey.",
           "type": "string"
         },
         "nfs": {
