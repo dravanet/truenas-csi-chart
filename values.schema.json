@@ -458,46 +458,18 @@
       }
     },
     "tcsiConfigurations": {
-      "description": "Named TCSI configurations, at least one. Configuration names generate StorageClasses, but all entries are removed from the rendered driver configuration.",
+      "description": "Named TCSI configurations, at least one. Configuration names generate StorageClasses; configuration values are ignored and not rendered into the driver configuration. Values may be objects for migration from legacy apiurl settings, or null.",
       "type": "object",
       "minProperties": 1,
       "patternProperties": {
         "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$": {
-          "$ref": "#/definitions/tcsiConfiguration"
+          "type": [
+            "object",
+            "null"
+          ]
         }
       },
       "additionalProperties": false
-    },
-    "tcsiConfiguration": {
-      "description": "Configuration name used to generate a StorageClass. Fields are optional for TCSI and are not rendered into the driver configuration.",
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "dataset": {
-          "description": "Root dataset that holds the volumes, for example tank/csi. Must be unique within the NAS. For iSCSI volumes, keep it to 25 characters or fewer.",
-          "type": "string",
-          "minLength": 1
-        },
-        "deletePolicy": {
-          "description": "What happens to a volume when it is deleted. delete removes its storage; retain keeps it and marks it with a timestamp.",
-          "type": "string",
-          "enum": [
-            "delete",
-            "retain"
-          ]
-        },
-        "sparse": {
-          "description": "Create sparse volumes without a refreservation. Quotas are enforced either way.",
-          "type": "boolean",
-          "default": false
-        },
-        "nfs": {
-          "$ref": "#/definitions/nfs"
-        },
-        "iscsi": {
-          "$ref": "#/definitions/iscsi"
-        }
-      }
     }
   }
 }

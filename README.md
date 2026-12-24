@@ -27,8 +27,9 @@ $ helm install truenas-csi --namespace=truenas-csi -f local.yaml .
 For a NAS using the embedded TrueNAS TCSI controller, configure the single NAS
 signing key. Only `tcsiaddress`, `privatekey`, and optional `insecureSkipVerify` are
 copied to the rendered driver Secret. `configurations` still lists the
-StorageClasses to create, but all configuration and share settings are omitted
-because the remote middleware owns them:
+StorageClasses to create, but the configuration values are ignored and omitted
+because the remote middleware owns them. Values may be objects for migration or
+`null`:
 
 ```yaml
 controller:
