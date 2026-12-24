@@ -22,6 +22,26 @@ $ kubectl create ns truenas-csi
 $ helm install truenas-csi --namespace=truenas-csi -f local.yaml .
 ```
 
+### Embedded TCSI endpoint (`tcsiaddress`)
+
+For a NAS using the embedded TrueNAS TCSI controller, configure the single NAS
+signing key. Only `tcsiaddress`, `privatekey`, and optional `insecureSkipVerify` are
+copied to the rendered driver Secret. `configurations` still lists the
+StorageClasses to create, but all configuration and share settings are omitted
+because the remote middleware owns them:
+
+```yaml
+controller:
+  default:
+    tcsiaddress: https://nas.lan:443
+    privatekey: "<canonical-base64-32-byte-ed25519-private-key>"
+    configurations:
+      default: {}
+```
+
+`apikey` is required only for the legacy `apiurl` backend. For `apiurl`,
+configuration entries still require `dataset` and `deletePolicy`.
+
 ## Install from GHCR
 
 Released charts are published as OCI artifacts under `ghcr.io/dravanet/truenas-csi-chart/truenas-csi`:

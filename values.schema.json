@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$comment": "NAS and configuration rules follow truenas-csi pkg/config/config.go and pkg/controller/router.go at commit 0df7c11, which includes csiurl support. Update this file together with images.driver.image.",
+  "$comment": "NAS and configuration rules follow truenas-csi pkg/config/config.go and pkg/controller/router.go, including the single-key-per-NAS TCSI model. Update this file together with images.driver.image.",
   "title": "truenas-csi chart values",
   "description": "Values for the truenas-csi chart. controller is required and is passed through to the driver.",
   "type": "object",
@@ -150,43 +150,30 @@
   },
   "definitions": {
     "nas": {
-      "description": "A TrueNAS instance. Set apiurl (TrueNAS API) or csiurl (CSI proxy). apikey is required for every NAS; csiurl wins when both are set.",
+      "description": "A TrueNAS instance. Set apiurl (legacy TrueNAS API) or tcsiaddress (embedded TrueNAS TCSI endpoint). tcsiaddress wins when both are set. apikey is required only for apiurl. privatekey is required for tcsiaddress.",
       "type": "object",
       "required": [
-        "apikey",
         "configurations"
-      ],
-      "anyOf": [
-        {
-          "required": [
-            "apiurl"
-          ]
-        },
-        {
-          "required": [
-            "csiurl"
-          ]
-        }
       ],
       "additionalProperties": false,
       "properties": {
-        "apikey": {
-          "description": "TrueNAS API key, sent as a bearer token. Required for every NAS and also sent to csiurl backends.",
-          "type": "string",
-          "minLength": 1
-        },
         "apiurl": {
-          "description": "TrueNAS API base URL, for example http://nas.lan/api/v2.0. Ignored when csiurl is set.",
+          "description": "TrueNAS API base URL, for example http://nas.lan/api/v2.0. Ignored when tcsiaddress is set.",
           "type": "string",
           "pattern": "^https?://"
         },
-        "csiurl": {
-          "description": "Forward all controller requests for this NAS to another instance of this driver over CSI, normally the embedded TrueNAS CSI controller in middlewared. Takes precedence over apiurl. Accepted forms: host:port, dns:///host:port, tcp://host:port, grpc://host:port, http://host:port, unix:///path; TLS forms: grpcs://, https://, tls://. The remote must return this driver's volume context.",
+        "tcsiaddress": {
+          "description": "Address of the embedded TrueNAS TCSI controller, normally reached through nginx on the TrueNAS UI port. Takes precedence over apiurl. Accepted forms: host:port, dns:///host:port, tcp://host:port, grpc://host:port, http://host:port, unix:///path; TLS forms: grpcs://, https://, tls://. The remote resolves configurations and datasets from requests and must return this driver's volume context.",
+          "type": "string",
+          "minLength": 1
+        },
+        "apikey": {
+          "description": "TrueNAS API key, sent as a bearer token. Required for legacy apiurl only.",
           "type": "string",
           "minLength": 1
         },
         "insecureSkipVerify": {
-          "description": "Disable TLS certificate verification for HTTPS apiurl and TLS csiurl connections. Defaults to false.",
+          "description": "Disable TLS certificate verification for HTTPS apiurl and TLS tcsiaddress connections. Defaults to false.",
           "type": "boolean",
           "default": false
         },
@@ -205,12 +192,48 @@
           "$ref": "#/definitions/iscsi"
         },
         "configurations": {
-          "$ref": "#/definitions/configurations"
+          "description": "Named configurations, at least one. Each entry generates a StorageClass; their shape depends on whether tcsiaddress is set.",
+          "type": "object"
+        },
+        "privatekey": {
+          "description": "Canonical padded base64 encoding of the raw 32-byte Ed25519 private key seed used to sign requests for tcsiaddress. Required when tcsiaddress is set; each NAS has one signing key.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{43}=$"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "tcsiaddress"
+            ]
+          },
+          "then": {
+            "required": [
+              "privatekey"
+            ],
+            "properties": {
+              "configurations": {
+                "$ref": "#/definitions/tcsiConfigurations"
+              }
+            }
+          },
+          "else": {
+            "required": [
+              "apiurl",
+              "apikey"
+            ],
+            "properties": {
+              "configurations": {
+                "$ref": "#/definitions/configurations"
+              }
+            }
+          }
+        }
+      ]
     },
     "configurations": {
-      "description": "Named configurations, at least one. Each entry generates a StorageClass. Names follow the same rules as NAS names.",
+      "description": "Named apiurl configurations, at least one. Each entry generates a StorageClass and is written to the driver configuration.",
       "type": "object",
       "minProperties": 1,
       "patternProperties": {
@@ -411,6 +434,48 @@
           "tolerationSeconds": {
             "type": "integer"
           }
+        }
+      }
+    },
+    "tcsiConfigurations": {
+      "description": "Named TCSI configurations, at least one. Configuration names generate StorageClasses, but all entries are removed from the rendered driver configuration.",
+      "type": "object",
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$": {
+          "$ref": "#/definitions/tcsiConfiguration"
+        }
+      },
+      "additionalProperties": false
+    },
+    "tcsiConfiguration": {
+      "description": "Configuration name used to generate a StorageClass. Fields are optional for TCSI and are not rendered into the driver configuration.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "dataset": {
+          "description": "Root dataset that holds the volumes, for example tank/csi. Must be unique within the NAS. For iSCSI volumes, keep it to 25 characters or fewer.",
+          "type": "string",
+          "minLength": 1
+        },
+        "deletePolicy": {
+          "description": "What happens to a volume when it is deleted. delete removes its storage; retain keeps it and marks it with a timestamp.",
+          "type": "string",
+          "enum": [
+            "delete",
+            "retain"
+          ]
+        },
+        "sparse": {
+          "description": "Create sparse volumes without a refreservation. Quotas are enforced either way.",
+          "type": "boolean",
+          "default": false
+        },
+        "nfs": {
+          "$ref": "#/definitions/nfs"
+        },
+        "iscsi": {
+          "$ref": "#/definitions/iscsi"
         }
       }
     }
