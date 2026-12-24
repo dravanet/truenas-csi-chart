@@ -26,7 +26,7 @@ spec:
       hostNetwork: true
       containers:
         - name: {{ .Chart.Name }}
-          image: {{ .Values.images.driver.image }}
+          image: {{ include "truenas-csi.driverImage" . }}
           env:
             - name: CSI_NODE_ID
               valueFrom:
@@ -49,8 +49,9 @@ spec:
             - name: host-dev
               mountPath: /dev
 
+        {{- $nodeDriverRegistrar := index .Values.images "node-driver-registrar" }}
         - name: csi-node-driver-registrar
-          image: {{ (index .Values.images "node-driver-registrar").image }}
+          image: {{ include "truenas-csi.image" (dict "image" $nodeDriverRegistrar.image "tag" $nodeDriverRegistrar.tag) }}
           args:
             - "-csi-address=/csi/csi.sock"
             - "-kubelet-registration-path=/var/lib/kubelet/plugins/truenas-csi.dravanet.net/csi.sock"

@@ -56,6 +56,27 @@ ServiceAccount
 {{- define "truenas-csi.serviceAccountName" -}}{{ include "truenas-csi.name" . }}-controller{{ end }}
 
 {{/*
+Image reference from repository and tag. If the image already includes a tag
+or digest it is used unchanged; otherwise tag or defaultTag is appended.
+*/}}
+{{- define "truenas-csi.image" -}}
+{{- $image := .image -}}
+{{- $tag := .tag | default .defaultTag -}}
+{{- $last := last (splitList "/" $image) -}}
+{{- if and $tag (not (contains ":" $last)) (not (contains "@" $last)) -}}
+{{- $image = printf "%s:%s" $image $tag -}}
+{{- end -}}
+{{- $image -}}
+{{- end }}
+
+{{/*
+Driver image. The tag defaults to the chart's appVersion when not set explicitly.
+*/}}
+{{- define "truenas-csi.driverImage" -}}
+{{- include "truenas-csi.image" (dict "image" .Values.images.driver.image "tag" .Values.images.driver.tag "defaultTag" .Chart.AppVersion) -}}
+{{- end }}
+
+{{/*
 Resources
 */}}
 {{- define "container.resources" -}}

@@ -25,7 +25,7 @@ spec:
       serviceAccountName: {{ include "truenas-csi.serviceAccountName" . }}
       containers:
         - name: {{ .Chart.Name }}
-          image: {{ .Values.images.driver.image }}
+          image: {{ include "truenas-csi.driverImage" . }}
           env:
             - name: "CONTROLLER_CONFIG"
               value: /config/controller.yml
@@ -40,7 +40,7 @@ spec:
               mountPath: /config
 
         - name: csi-provisioner
-          image: {{ .Values.images.provisioner.image }}
+          image: {{ include "truenas-csi.image" (dict "image" .Values.images.provisioner.image "tag" .Values.images.provisioner.tag) }}
           args:
             - "--csi-address=/csi/csi.sock"
             - "--default-fstype={{ .Values.fstype }}"
@@ -65,7 +65,7 @@ spec:
             periodSeconds: 20
 
         - name: csi-attacher
-          image: {{ .Values.images.attacher.image }}
+          image: {{ include "truenas-csi.image" (dict "image" .Values.images.attacher.image "tag" .Values.images.attacher.tag) }}
           args:
             - "-csi-address=/csi/csi.sock"
             - "-leader-election"
@@ -87,7 +87,7 @@ spec:
             periodSeconds: 20
 
         - name: csi-resizer
-          image: {{ .Values.images.resizer.image }}
+          image: {{ include "truenas-csi.image" (dict "image" .Values.images.resizer.image "tag" .Values.images.resizer.tag) }}
           args:
             - "-csi-address=/csi/csi.sock"
             - "-leader-election"

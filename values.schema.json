@@ -43,6 +43,10 @@
             "image": {
               "$ref": "#/definitions/image"
             },
+            "tag": {
+              "description": "Image tag. Defaults to the chart's appVersion when empty. Ignored if image already includes a tag or digest.",
+              "type": "string"
+            },
             "resources": {
               "$ref": "#/definitions/resources"
             }
@@ -55,6 +59,10 @@
           "properties": {
             "image": {
               "$ref": "#/definitions/image"
+            },
+            "tag": {
+              "description": "Image tag. Combined with image; ignored if image already includes a tag or digest.",
+              "type": "string"
             },
             "workers": {
               "$ref": "#/definitions/workers"
@@ -81,6 +89,10 @@
             "image": {
               "$ref": "#/definitions/image"
             },
+            "tag": {
+              "description": "Image tag. Combined with image; ignored if image already includes a tag or digest.",
+              "type": "string"
+            },
             "resources": {
               "$ref": "#/definitions/resources"
             }
@@ -93,6 +105,10 @@
           "properties": {
             "image": {
               "$ref": "#/definitions/image"
+            },
+            "tag": {
+              "description": "Image tag. Combined with image; ignored if image already includes a tag or digest.",
+              "type": "string"
             },
             "workers": {
               "$ref": "#/definitions/workers"
@@ -112,6 +128,10 @@
           "properties": {
             "image": {
               "$ref": "#/definitions/image"
+            },
+            "tag": {
+              "description": "Image tag. Combined with image; ignored if image already includes a tag or digest.",
+              "type": "string"
             },
             "resources": {
               "$ref": "#/definitions/resources"
