@@ -25,23 +25,28 @@ $ helm install truenas-csi --namespace=truenas-csi -f local.yaml .
 ### Embedded TCSI endpoint (`tcsiaddress`)
 
 For a NAS using the embedded TrueNAS TCSI controller, configure the single NAS
-signing key. Only `tcsiaddress`, `privatekey`, and optional `insecureSkipVerify` are
-copied to the rendered driver Secret. `configurations` still lists the
-StorageClasses to create, but the configuration values are ignored and omitted
-because the remote middleware owns them. Values may be objects for migration or
-`null`:
+ML-DSA signing key. Only `tcsiaddress`, `privatekeyalg`, `privatekey`, and
+optional `insecureSkipVerify` are copied to the rendered driver Secret.
+`privatekeyalg` is one of `ml-dsa-44`, `ml-dsa-65`, or `ml-dsa-87`, and
+`privatekey` is the canonical padded base64 encoding of the corresponding raw
+32-byte seed (generate a matching key pair with `truenas-csi keygen`).
+`configurations` still lists the StorageClasses to create, but the
+configuration values are ignored and omitted because the remote middleware owns
+them. Values may be objects for migration or `null`:
 
 ```yaml
 controller:
   default:
     tcsiaddress: https://nas.lan:443
-    privatekey: "<canonical-base64-32-byte-ed25519-private-key>"
+    privatekeyalg: ml-dsa-65
+    privatekey: "<canonical-base64-32-byte-ml-dsa-seed>"
     configurations:
       default: {}
 ```
 
-`apikey` is required only for the legacy `apiurl` backend. For `apiurl`,
-configuration entries still require `dataset` and `deletePolicy`.
+The legacy `apiurl` backend requires either `apikey` or `username` and
+`password`. For `apiurl`, configuration entries still require `dataset` and
+`deletePolicy`.
 
 ## Install from GHCR
 

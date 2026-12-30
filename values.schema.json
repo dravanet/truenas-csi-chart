@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$comment": "NAS and configuration rules follow truenas-csi pkg/config/config.go and pkg/controller/router.go, including the single-key-per-NAS TCSI model. Update this file together with images.driver.image.",
+  "$comment": "NAS and configuration rules follow truenas-csi pkg/config/config.go and pkg/controller/router.go, including the single ML-DSA signing key per NAS TCSI model. Update this file together with images.driver.image.",
   "title": "truenas-csi chart values",
   "description": "Values for the truenas-csi chart. controller is required and is passed through to the driver.",
   "type": "object",
@@ -170,7 +170,7 @@
   },
   "definitions": {
     "nas": {
-      "description": "A TrueNAS instance. Set apiurl (legacy TrueNAS API) or tcsiaddress (embedded TrueNAS TCSI endpoint). tcsiaddress wins when both are set. apikey is required only for apiurl. privatekey is required for tcsiaddress.",
+      "description": "A TrueNAS instance. Set apiurl (legacy TrueNAS API) or tcsiaddress (embedded TrueNAS TCSI endpoint); tcsiaddress wins when both are set. apiurl requires either apikey or username and password. tcsiaddress requires privatekey and privatekeyalg.",
       "type": "object",
       "required": [
         "configurations"
@@ -188,7 +188,7 @@
           "minLength": 1
         },
         "apikey": {
-          "description": "TrueNAS API key, sent as a bearer token. Required for legacy apiurl only.",
+          "description": "TrueNAS API key, sent as a bearer token for the legacy apiurl backend. For apiurl, either apikey or username and password is required.",
           "type": "string",
           "minLength": 1
         },
@@ -198,11 +198,11 @@
           "default": false
         },
         "username": {
-          "description": "Accepted by the legacy apiurl client but does not replace apikey.",
+          "description": "TrueNAS user name for HTTP Basic authentication with legacy apiurl, used with password when apikey is not set.",
           "type": "string"
         },
         "password": {
-          "description": "Accepted by the legacy apiurl client but does not replace apikey.",
+          "description": "TrueNAS password for HTTP Basic authentication with legacy apiurl, used with username when apikey is not set.",
           "type": "string"
         },
         "nfs": {
@@ -215,10 +215,19 @@
           "description": "Named configurations, at least one. Each entry generates a StorageClass; their shape depends on whether tcsiaddress is set.",
           "type": "object"
         },
-        "privatekey": {
-          "description": "Canonical padded base64 encoding of the raw 32-byte Ed25519 private key seed used to sign requests for tcsiaddress. Required when tcsiaddress is set; each NAS has one signing key.",
+        "privatekeyalg": {
+          "description": "Algorithm of the ML-DSA signing key in privatekey. Required and used only with tcsiaddress. One of ml-dsa-44, ml-dsa-65, ml-dsa-87.",
           "type": "string",
-          "pattern": "^[A-Za-z0-9+/]{43}=$"
+          "enum": [
+            "ml-dsa-44",
+            "ml-dsa-65",
+            "ml-dsa-87"
+          ]
+        },
+        "privatekey": {
+          "description": "Canonical padded base64 encoding of the raw 32-byte seed of the ML-DSA signing key selected by privatekeyalg. Required and used only with tcsiaddress; never sent to the remote.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$"
         }
       },
       "allOf": [
@@ -230,7 +239,8 @@
           },
           "then": {
             "required": [
-              "privatekey"
+              "privatekey",
+              "privatekeyalg"
             ],
             "properties": {
               "configurations": {
@@ -240,8 +250,20 @@
           },
           "else": {
             "required": [
-              "apiurl",
-              "apikey"
+              "apiurl"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "apikey"
+                ]
+              },
+              {
+                "required": [
+                  "username",
+                  "password"
+                ]
+              }
             ],
             "properties": {
               "configurations": {
